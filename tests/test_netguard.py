@@ -7,7 +7,10 @@ from webhook_relay.netguard import TargetNotAllowed, check_target
 
 def fake_resolver(*addresses):
     def getaddrinfo(host, port, *args, **kwargs):
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (a, port)) for a in addresses]
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (a, port))
+            for a in addresses
+        ]
 
     return getaddrinfo
 
@@ -49,19 +52,21 @@ def test_rejects_host_resolving_to_non_public_address(monkeypatch, address):
 
 
 def test_accepts_host_resolving_to_public_address(monkeypatch):
-    monkeypatch.setattr(socket, "getaddrinfo", fake_resolver("93.184.216.34"))
+    monkeypatch.setattr(socket, "getaddrinfo", fake_resolver("1.1.1.1"))
     check_target("https://example.com/hook", allow_private=False)
 
 
 def test_rejects_host_resolving_to_public_and_private_addresses(monkeypatch):
-    monkeypatch.setattr(socket, "getaddrinfo", fake_resolver("93.184.216.34", "10.0.0.5"))
+    monkeypatch.setattr(socket, "getaddrinfo", fake_resolver("1.1.1.1", "10.0.0.5"))
     with pytest.raises(TargetNotAllowed):
         check_target("https://mixed.example/hook", allow_private=False)
 
 
-@pytest.mark.parametrize("url", ["http://example.com:99999", "http://example.com:abc"])
+@pytest.mark.parametrize(
+    "url", ["http://example.com:99999", "http://example.com:abc", "http://[::1/hook"]
+)
 @pytest.mark.parametrize("allow_private", [True, False])
-def test_rejects_invalid_port(monkeypatch, url, allow_private):
+def test_rejects_malformed_url(monkeypatch, url, allow_private):
     monkeypatch.setattr(socket, "getaddrinfo", forbid_resolver)
     with pytest.raises(TargetNotAllowed):
         check_target(url, allow_private=allow_private)
@@ -75,7 +80,7 @@ def test_uses_default_port_for_scheme(monkeypatch, url, port):
 
     def getaddrinfo(host, p, *args, **kwargs):
         seen.append(p)
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", p))]
+        return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("1.1.1.1", p))]
 
     monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
     check_target(url, allow_private=False)

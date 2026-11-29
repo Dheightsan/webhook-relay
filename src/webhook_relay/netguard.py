@@ -10,13 +10,13 @@ class TargetNotAllowed(Exception):
 
 
 def check_target(url: str, allow_private: bool) -> None:
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise TargetNotAllowed("target must be an http or https URL")
     try:
+        parts = urlsplit(url)
         port = parts.port
     except ValueError:
-        raise TargetNotAllowed("target has an invalid port") from None
+        raise TargetNotAllowed("target is not a valid URL") from None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise TargetNotAllowed("target must be an http or https URL")
     if allow_private:
         return
     if port is None:
