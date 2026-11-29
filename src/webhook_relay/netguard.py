@@ -13,10 +13,16 @@ def check_target(url: str, allow_private: bool) -> None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise TargetNotAllowed("target must be an http or https URL")
+    try:
+        port = parts.port
+    except ValueError:
+        raise TargetNotAllowed("target has an invalid port") from None
     if allow_private:
         return
+    if port is None:
+        port = 80 if parts.scheme == "http" else 443
     try:
-        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(parts.hostname, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
         raise TargetNotAllowed("target host does not resolve") from None
     for info in infos:
